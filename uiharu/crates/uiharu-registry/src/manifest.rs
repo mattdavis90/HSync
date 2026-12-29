@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
-pub use uiharu_ir::{DisplayBase, EventRole, FieldDisplay, Locale, Role};
+pub use uiharu_ir::{DisplayBase, EventRole, FieldDisplay, Locale, Role, SignedBits};
 
 use crate::kinds::KINDS;
 

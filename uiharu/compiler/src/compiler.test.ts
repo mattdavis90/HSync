@@ -338,6 +338,24 @@ export type Event = { kind: 'tick'; at: u64 }
       expect(compileSnippet(declared(display)).ok).toBe(false)
   })
 
+  test('takes the width of a signed number from another number of the event', () => {
+    const declared = (from: string) =>
+      snippet(RUN.replace('edge.tick - this.last }', 'edge.tick - this.last, bits: 8, ok: true }'))
+        .replace('at: u64 }', 'at: u64; bits: u64; ok: bool }')
+        .replace('import type { Channel,', 'import type { bool, Channel,')
+        .replace(
+          'decoder: Test,',
+          `display: { tick: { at: { signedBits: '${from}' } } },\n  decoder: Test,`,
+        )
+    const { module, diagnostics } = lowerSnippet(declared('bits'))
+    expect(diagnostics).toEqual([])
+    expect(module?.types?.find((def) => def.name === 'Event')).toMatchObject({
+      display: { tick: { at: { signedBits: 'bits' } } },
+    })
+    for (const from of ['at', 'ok', 'kind', 'nowhere'])
+      expect(compileSnippet(declared(from)).ok).toBe(false)
+  })
+
   test('reports TypeScript errors first', () => {
     const { ok, diagnostics } = compileSnippet(
       snippet(RUN).replace('mask(this.config.channel)', 'mask(this.config.nowhere)'),

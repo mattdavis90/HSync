@@ -104,44 +104,63 @@ export function primaryField(payload: Record<string, unknown>): [string, unknown
   return primaryFields(payload, 1)[0] ?? null
 }
 
+/** The most bits a number has exactly in JavaScript. */
+const MAX_SIGNED_BITS = 53
+
+/** The number a hint says `value` holds, in an event of `payload`: `value` itself when a width
+ * the event is to give is not there, or cannot be one. */
+function heldNumber(
+  value: number,
+  signedBits: number | string | undefined,
+  payload: Record<string, unknown>,
+): number {
+  const bits = typeof signedBits === 'string' ? payload[signedBits] : signedBits
+  if (typeof bits !== 'number' || bits < 1 || bits > MAX_SIGNED_BITS) return value
+  return fromTwosComplement(value, bits)
+}
+
 /** A number as shown: as `hint` says, else a quantity in decimal and the rest in `format`. */
 function numberText(
   field: string,
   value: number,
   format: NumberFormat,
   hint: CatalogDisplay | undefined,
+  payload: Record<string, unknown>,
 ): string {
   // A hint may hold nothing that this version knows.
   if (hint === undefined || Object.keys(hint).length === 0)
     return formatNumber(value, isQuantity(field) ? 'dec' : format)
   const { base, decimals, signedBits, unit } = hint
-  const held = signedBits === undefined ? value : fromTwosComplement(value, signedBits)
+  const held = heldNumber(value, signedBits, payload)
   const text =
     decimals === undefined ? formatNumber(held, base ?? 'dec') : formatDecimals(held, decimals)
   if (unit === undefined) return text
   return unit === '%' ? `${text}%` : `${text} ${unit}`
 }
 
-/** A field's value as shown, in an event of `kind`. */
+/** A field's value as shown, in an event of `kind` that carries `payload`. */
 export function valueText(
   kind: string,
   field: string,
   value: unknown,
   choice: NumberChoice,
   wording: Wording,
+  payload: Record<string, unknown>,
 ): string {
   if (value === null || value === undefined) return wording.none
   const hint = choice === 'hint' ? wording.display?.(kind, field) : undefined
   const format = choice === 'hint' ? 'hex' : choice
-  if (typeof value === 'number') return numberText(field, value, format, hint)
+  if (typeof value === 'number') return numberText(field, value, format, hint, payload)
   if (typeof value === 'boolean') return value ? wording.yes : wording.no
   if (typeof value === 'string') return wording.enumValue(field, value)
   if (isNumbers(value))
     return value
-      .map((item) => (hint ? numberText(field, item, format, hint) : formatNumber(item, format)))
+      .map((item) =>
+        hint ? numberText(field, item, format, hint, payload) : formatNumber(item, format),
+      )
       .join(' ')
   if (Array.isArray(value))
-    return value.map((item) => valueText(kind, field, item, choice, wording)).join(' ')
+    return value.map((item) => valueText(kind, field, item, choice, wording, payload)).join(' ')
   return JSON.stringify(value)
 }
 
@@ -153,6 +172,6 @@ export function fieldTexts(
 ): FieldText[] {
   return payloadFields(payload).map(([name, value]) => ({
     name,
-    text: valueText(String(payload.kind), name, value, choice, wording),
+    text: valueText(String(payload.kind), name, value, choice, wording, payload),
   }))
 }

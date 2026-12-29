@@ -13,9 +13,10 @@ base?: 'dec' | 'hex' | 'oct' | 'bin',
  */
 decimals?: number, 
 /**
- * How many of its lowest bits hold a two's complement number, which is what shows.
+ * How many of its lowest bits hold a two's complement number, which is what shows, or the
+ * field of the event that says how many.
  */
-signedBits?: number, 
+signedBits?: number | string, 
 /**
  * What it is in, shown after it.
  */

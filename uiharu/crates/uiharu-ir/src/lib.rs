@@ -27,8 +27,8 @@ pub use model::{
     Arm, BinaryOp, Category, Config, Const, Contract, Decoder, DisplayBase, EnumVariant, EventRole,
     Expr, ExternalEnumVariant, Field, FieldDisplay, FieldJson, Framing, Function, Import, Input,
     Literal, Locale, Module, NumericEnumVariant, Op, Output, Param, Partial, Pattern, PropSpec,
-    Recovery, RequireKind, RequireSpec, Role, SchemaRef, StateField, Stmt, Type, TypeDef, TypeKind,
-    UnaryOp, UnionVariant,
+    Recovery, RequireKind, RequireSpec, Role, SchemaRef, SignedBits, StateField, Stmt, Type,
+    TypeDef, TypeKind, UnaryOp, UnionVariant,
 };
 pub use validate::{Diagnostic, validate};
 

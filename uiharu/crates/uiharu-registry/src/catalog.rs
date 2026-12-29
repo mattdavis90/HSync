@@ -720,9 +720,25 @@ mod tests {
                 serde_json::json!({ "base": "roman", "colour": "red" }),
                 true,
             ),
+            (
+                serde_json::json!({ "decimals": "auto", "signedBits": { "of": 8 }, "unit": 5 }),
+                true,
+            ),
         ] {
             event(&mut module).display = hint(serde_json::json!({ "frame": { "value": hints } }));
             assert_eq!(Catalog::new().load(&module).is_ok(), taken, "{hints}");
+        }
+        // A width may be another number of the same event.
+        let mut module = self::module("pwm");
+        for (from, taken) in [
+            ("periodTicks", true),
+            ("activeTicks", false), // Itself.
+            ("nowhere", false),
+        ] {
+            event(&mut module).display = hint(serde_json::json!({
+                "cycle": { "activeTicks": { "signedBits": from } }
+            }));
+            assert_eq!(Catalog::new().load(&module).is_ok(), taken, "{from}");
         }
     }
 

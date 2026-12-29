@@ -410,7 +410,7 @@ pub struct Locale {
 /// How an interface shows a number of an event. It changes nothing about the event, which
 /// carries the integer as emitted.
 ///
-/// What this version does not know, a key or a base, is ignored, so that a module with newer
+/// What this version does not know, a key or a value of one, is ignored, so that a module with newer
 /// hints still loads; the compiler catches misspelt ones.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -418,18 +418,30 @@ pub struct FieldDisplay {
     /// The base; decimal without one.
     #[serde(
         default,
-        deserialize_with = "known_base",
+        deserialize_with = "known",
         skip_serializing_if = "Option::is_none"
     )]
     pub base: Option<DisplayBase>,
     /// How many of the number's decimal digits are after the point.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "known",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub decimals: Option<u8>,
     /// How many of the lowest bits of an unsigned number hold a two's complement one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub signed_bits: Option<u8>,
+    #[serde(
+        default,
+        deserialize_with = "known",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub signed_bits: Option<SignedBits>,
     /// What the number is in, shown after it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "known",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub unit: Option<String>,
 }
 
@@ -441,10 +453,21 @@ impl FieldDisplay {
     pub const MAX_SIGNED_BITS: u8 = 53;
 }
 
-/// A base this version knows, or none.
-fn known_base<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Option<DisplayBase>, D::Error> {
+/// How many bits hold a two's complement number.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum SignedBits {
+    Fixed(u8),
+    /// As many as this field of the same event says.
+    Field(String),
+}
+
+/// A value this version knows, or none.
+fn known<'de, T: serde::de::DeserializeOwned, D: serde::Deserializer<'de>>(
+    from: D,
+) -> Result<Option<T>, D::Error> {
     let value = serde_json::Value::deserialize(from)?;
-    Ok(DisplayBase::deserialize(value).ok())
+    Ok(T::deserialize(value).ok())
 }
 
 /// The base a number shows in.

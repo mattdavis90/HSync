@@ -387,22 +387,29 @@ export interface Locale<C, E extends Tagged> {
  * interface leaves out what it does not know of a hint, so that an older one shows the number as
  * it would without. The user can turn the hints off by picking a number format.
  */
-export interface FieldDisplay {
+export interface FieldDisplay<Sibling extends string = string> {
   /** The base; decimal without one. */
   readonly base?: 'dec' | 'hex' | 'oct' | 'bin'
   /** How many of the number's decimal digits are after the point: 23500 with 3 shows as
    * 23.500. For `base: 'dec'`. */
   readonly decimals?: number
   /** The number is two's complement in its lowest bits, this many: `0xfffffe` with 24 shows as
-   * -2. Decimal unless `base` says otherwise. */
-  readonly signedBits?: number
+   * -2. Decimal unless `base` says otherwise. When the width varies, the name of the number
+   * beside it in the event that holds the width; the number shows unsigned while that has none
+   * or one that cannot be. */
+  readonly signedBits?: number | Sibling
   /** What the number is in, after it: `°C`, `V`, `%`. */
   readonly unit?: string
 }
 
+/** The fields of `E` that hold a number. */
+type NumberField<E> = {
+  [K in keyof E & string]: NonNullable<E[K]> extends number ? K : never
+}[keyof E & string]
+
 /** How the fields of an event of kind `E` show. */
 export type EventDisplay<E> = {
-  readonly [K in Exclude<keyof E & string, 'kind'>]?: FieldDisplay
+  readonly [K in Exclude<keyof E & string, 'kind'>]?: FieldDisplay<Exclude<NumberField<E>, K>>
 }
 
 /** How the numbers of a decoder's events show, by kind of event and then by field: the same

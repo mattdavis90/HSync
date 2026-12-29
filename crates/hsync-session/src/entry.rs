@@ -227,10 +227,11 @@ pub struct CatalogDisplay {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub decimals: Option<u8>,
-    /// How many of its lowest bits hold a two's complement number, which is what shows.
+    /// How many of its lowest bits hold a two's complement number, which is what shows, or the
+    /// field of the event that says how many.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub signed_bits: Option<u8>,
+    #[ts(optional, type = "number | string")]
+    pub signed_bits: Option<uiharu_registry::SignedBits>,
     /// What it is in, shown after it.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
@@ -242,7 +243,7 @@ impl From<&uiharu_registry::FieldDisplay> for CatalogDisplay {
         Self {
             base: hint.base,
             decimals: hint.decimals,
-            signed_bits: hint.signed_bits,
+            signed_bits: hint.signed_bits.clone(),
             unit: hint.unit.clone(),
         }
     }

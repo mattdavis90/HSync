@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::IR_VERSION;
 use crate::model::{
     Contract, Decoder, DisplayBase, Expr, Field, FieldDisplay, FieldJson, Framing, Function, Input,
-    Module, Op, Pattern, Stmt, Type, TypeDef, TypeKind, UnionVariant,
+    Module, Op, Pattern, SignedBits, Stmt, Type, TypeDef, TypeKind, UnionVariant,
 };
 
 /// A rule a module breaks, with the path of the item that breaks it.
@@ -863,14 +863,30 @@ impl<'a> Checker<'a> {
                         self.report(path.clone(), "decimals are for base dec");
                     }
                 }
-                if let Some(bits) = hint.signed_bits {
-                    let width = width.min(FieldDisplay::MAX_SIGNED_BITS);
-                    if !(2..=width).contains(&bits) {
-                        self.report(
-                            path.clone(),
-                            format!("signedBits is from 2 to {width} for {name}"),
-                        );
+                match &hint.signed_bits {
+                    Some(SignedBits::Fixed(bits)) => {
+                        let width = width.min(FieldDisplay::MAX_SIGNED_BITS);
+                        if !(2..=width).contains(bits) {
+                            self.report(
+                                path.clone(),
+                                format!("signedBits is from 2 to {width} for {name}"),
+                            );
+                        }
                     }
+                    Some(SignedBits::Field(from)) => {
+                        let holds = variant.fields.iter().any(|field| {
+                            &field.name == from
+                                && field.json != Some(FieldJson::HexU64)
+                                && holds_integer(&field.ty)
+                        });
+                        if from == name || !holds {
+                            self.report(
+                                path.clone(),
+                                format!("signedBits names no other number of {kind}: {from}"),
+                            );
+                        }
+                    }
+                    None => {}
                 }
                 if hint
                     .unit
@@ -1599,6 +1615,15 @@ fn awaits(expr: &Expr) -> bool {
             otherwise,
             ..
         } => awaits(value) || awaits(then) || awaits(otherwise),
+    }
+}
+
+/// Whether a field holds one integer, or perhaps none.
+fn holds_integer(ty: &Type) -> bool {
+    match ty {
+        Type::Name(_) => integer_bits(ty) > 0,
+        Type::Option { option } => holds_integer(option),
+        _ => false,
     }
 }
 

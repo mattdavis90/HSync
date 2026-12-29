@@ -36,5 +36,5 @@ pub use dynamic::{DynItem, DynReader, TypedReader};
 pub use kinds::{Bridge, KINDS, Kind, kind};
 pub use manifest::{
     Category, DisplayBase, EventKind, EventRole, Field, FieldDisplay, FieldKind, LOGIC, Locale,
-    Manifest, Port, Role, manifests,
+    Manifest, Port, Role, SignedBits, manifests,
 };

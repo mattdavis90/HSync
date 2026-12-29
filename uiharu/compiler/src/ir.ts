@@ -43,7 +43,8 @@ export type TypeDef =
 export interface FieldDisplay {
   base?: 'dec' | 'hex' | 'oct' | 'bin'
   decimals?: number
-  signedBits?: number
+  /** The bits, or the field of the event that holds them. */
+  signedBits?: number | string
   unit?: string
 }
 

@@ -89,14 +89,14 @@ describe('generic presentation', () => {
   })
 
   it('shows values in the number format and the words given', () => {
-    expect(valueText('e', 'value', 0x41, 'hex', wording)).toBe('41')
-    expect(valueText('e', 'value', 0x41, 'ascii', wording)).toBe('A')
-    expect(valueText('e', 'bytes', [1, 255], 'hex', wording)).toBe('01 FF')
-    expect(valueText('e', 'reason', 'stop', 'hex', wording)).toBe('reason=stop')
-    expect(valueText('e', 'ack', true, 'hex', wording)).toBe('yes')
-    expect(valueText('e', 'ack', false, 'hex', wording)).toBe('no')
-    expect(valueText('e', 'parity', null, 'hex', wording)).toBe('—')
-    expect(valueText('e', 'nested', { a: 1 }, 'hex', wording)).toBe('{"a":1}')
+    expect(valueText('e', 'value', 0x41, 'hex', wording, {})).toBe('41')
+    expect(valueText('e', 'value', 0x41, 'ascii', wording, {})).toBe('A')
+    expect(valueText('e', 'bytes', [1, 255], 'hex', wording, {})).toBe('01 FF')
+    expect(valueText('e', 'reason', 'stop', 'hex', wording, {})).toBe('reason=stop')
+    expect(valueText('e', 'ack', true, 'hex', wording, {})).toBe('yes')
+    expect(valueText('e', 'ack', false, 'hex', wording, {})).toBe('no')
+    expect(valueText('e', 'parity', null, 'hex', wording, {})).toBe('—')
+    expect(valueText('e', 'nested', { a: 1 }, 'hex', wording, {})).toBe('{"a":1}')
   })
 
   it('texts every field in order', () => {
@@ -116,10 +116,10 @@ describe('generic presentation', () => {
     expect(isQuantity('droppedBits')).toBe(true)
     expect(isQuantity('value')).toBe(false)
     expect(isQuantity('address')).toBe(false)
-    expect(valueText('e', 'tx', 12, 'hex', wording)).toBe('12')
-    expect(valueText('e', 'scan', 12, 'hex', wording)).toBe('12')
-    expect(valueText('e', 'length', 64, 'bin', wording)).toBe('64')
-    expect(valueText('e', 'address', 0x50, 'dec', wording)).toBe('80')
+    expect(valueText('e', 'tx', 12, 'hex', wording, {})).toBe('12')
+    expect(valueText('e', 'scan', 12, 'hex', wording, {})).toBe('12')
+    expect(valueText('e', 'length', 64, 'bin', wording, {})).toBe('64')
+    expect(valueText('e', 'address', 0x50, 'dec', wording, {})).toBe('80')
     expect(fieldTexts({ kind: 'word', tx: 10, mosi: 10 }, 'hex', wording)).toEqual([
       { name: 'tx', text: '10' },
       { name: 'mosi', text: '0A' },
@@ -141,6 +141,7 @@ describe('generic presentation', () => {
       'reading.steps': { base: 'dec' },
       'reading.later': {},
       'reading.sample': { signedBits: 24 },
+      'reading.word': { signedBits: 'bits' },
       'reading.temperature': { signedBits: 16, decimals: 1, unit: '°C' },
     }
     const hinted = {
@@ -148,7 +149,7 @@ describe('generic presentation', () => {
       display: (kind: string, field: string) => hints[`${kind}.${field}`],
     }
     const shown = (field: string, value: unknown, kind = 'reading') =>
-      valueText(kind, field, value, 'hint', hinted)
+      valueText(kind, field, value, 'hint', hinted, {})
     expect(shown('value', -23500)).toBe('-23.500 °C')
     expect(shown('value', -5)).toBe('-0.005 °C')
     expect(shown('value', null)).toBe('—')
@@ -161,14 +162,24 @@ describe('generic presentation', () => {
     expect(shown('sample', 0x7fffff)).toBe('8388607')
     expect(shown('sample', 0x1000000)).toBe('16777216')
     expect(shown('temperature', 0xffc9)).toBe('-5.5 °C')
+    // As wide as another field of the event says, unsigned if it does not.
+    const word = (value: number, bits: unknown) =>
+      fieldTexts({ kind: 'reading', word: value, bits }, 'hint', hinted)[0]?.text
+    expect(word(0xfffe, 16)).toBe('-2')
+    expect(word(0xfffe, 24)).toBe('65534')
+    expect(word(0b110, 3)).toBe('-2')
+    expect(word(0xfffe, null)).toBe('65534')
+    expect(word(0xfffe, 0)).toBe('65534')
+    expect(word(0xfffe, 64)).toBe('65534')
+    expect(shown('word', 0xfffe)).toBe('65534')
     // Without a hint, or with one from a later version, as without any.
     expect(shown('plain', 10)).toBe('0A')
     expect(shown('later', 10)).toBe('0A')
     expect(shown('periodTicks', 10)).toBe('10')
     expect(fieldTexts({ kind: 'reading', duty: 4250 }, 'hint', hinted)[0]?.text).toBe('42.50%')
     // A number format picked instead shows the number as emitted.
-    expect(valueText('reading', 'temperature', 0xffc9, 'hex', hinted)).toBe('FFC9')
-    expect(valueText('reading', 'temperature', 0xffc9, 'dec', hinted)).toBe('65481')
-    expect(valueText('reading', 'steps', [65, 66], 'ascii', hinted)).toBe('A B')
+    expect(valueText('reading', 'temperature', 0xffc9, 'hex', hinted, {})).toBe('FFC9')
+    expect(valueText('reading', 'temperature', 0xffc9, 'dec', hinted, {})).toBe('65481')
+    expect(valueText('reading', 'steps', [65, 66], 'ascii', hinted, {})).toBe('A B')
   })
 })

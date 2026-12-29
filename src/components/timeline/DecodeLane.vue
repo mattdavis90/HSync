@@ -199,7 +199,7 @@ const pieces = computed<(DensePiece | EventPiece)[]>(() => {
       const label = state ? '' : events.map((event) => kindLabel(event.kind)).join(' · ')
       const values = events.flatMap((event) =>
         primaryFields(event.payload).map(([name, held]) =>
-          valueText(event.kind, name, held, props.format, wording.value),
+          valueText(event.kind, name, held, props.format, wording.value, event.payload),
         ),
       )
       // State names occupy their own row; show as much of the name as fits, with the
