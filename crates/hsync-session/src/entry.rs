@@ -208,6 +208,44 @@ pub enum CatalogFieldKind {
 pub struct CatalogEvent {
     pub kind: String,
     pub fields: Vec<String>,
+    /// How the numbers of its fields show, by field, where the decoder says.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    #[ts(as = "Option<BTreeMap<String, CatalogDisplay>>", optional)]
+    pub display: BTreeMap<String, CatalogDisplay>,
+}
+
+/// How a number of an event shows.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct CatalogDisplay {
+    /// The base; decimal without one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "'dec' | 'hex' | 'oct' | 'bin'")]
+    pub base: Option<uiharu_registry::DisplayBase>,
+    /// How many of its decimal digits are after the point.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub decimals: Option<u8>,
+    /// How many of its lowest bits hold a two's complement number, which is what shows.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub signed_bits: Option<u8>,
+    /// What it is in, shown after it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub unit: Option<String>,
+}
+
+impl From<&uiharu_registry::FieldDisplay> for CatalogDisplay {
+    fn from(hint: &uiharu_registry::FieldDisplay) -> Self {
+        Self {
+            base: hint.base,
+            decimals: hint.decimals,
+            signed_bits: hint.signed_bits,
+            unit: hint.unit.clone(),
+        }
+    }
 }
 
 fn catalog_entry(kind: &KindRef<'_>, module: Option<&str>) -> CatalogEntry {
@@ -253,6 +291,11 @@ fn catalog_entry(kind: &KindRef<'_>, module: Option<&str>) -> CatalogEntry {
             .map(|event| CatalogEvent {
                 kind: event.kind.clone(),
                 fields: event.fields.clone(),
+                display: event
+                    .display
+                    .iter()
+                    .map(|(field, hint)| (field.clone(), CatalogDisplay::from(hint)))
+                    .collect(),
             })
             .collect(),
         module: module.map(ToOwned::to_owned),

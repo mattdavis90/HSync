@@ -228,6 +228,7 @@ fn item_def(event: &str, variants: &[UnionVariant], framing: &Framing) -> Result
     Ok(TypeDef {
         name: item_type_name(event),
         kind,
+        display: Default::default(),
     })
 }
 

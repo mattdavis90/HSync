@@ -9,7 +9,7 @@ import type { CatalogEntry } from '@/ipc/bindings/CatalogEntry'
 import type { CatalogField } from '@/ipc/bindings/CatalogField'
 import catalogFixture from '@/ipc/mock/fixtures/decoder-catalog.json'
 
-import type { NumberFormat } from './numberFormat'
+import type { NumberChoice } from './numberFormat'
 
 /** The schema of the samples a pipeline's source carries. */
 export const LOGIC_SCHEMA = 'logic.samples'
@@ -23,7 +23,7 @@ export interface NodeEntry {
 /** How a decoder's results show; decoding does not read it. */
 export interface DisplaySettings {
   [metadata: string]: unknown
-  numbers?: NumberFormat
+  numbers?: NumberChoice
 }
 
 /** A decoder entry, as the backend reads it (`hsync_session::DecoderEntry`). */
@@ -76,6 +76,19 @@ export function typeOf(
   catalog: readonly CatalogEntry[] = DEFAULT_CATALOG,
 ): CatalogEntry | undefined {
   return catalog.find((type) => type.name === name)
+}
+
+/** Whether a node type says how some numbers of its events show. */
+export function isHinted(type: CatalogEntry | undefined): boolean {
+  return type?.events.some((event) => event.display !== undefined) ?? false
+}
+
+/** Whether any node type of an entry does. */
+export function entryHinted(
+  entry: DecoderEntry | undefined,
+  catalog: readonly CatalogEntry[],
+): boolean {
+  return entry !== undefined && entryKinds(entry).some((kind) => isHinted(typeOf(kind, catalog)))
 }
 
 /** Node types reading samples: those a decoder starts with. */

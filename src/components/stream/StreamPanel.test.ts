@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { activeCatalog, DEFAULT_CATALOG } from '@/decode/catalog'
 import { i18n, setLocale } from '@/i18n'
 import type { StreamRequest } from '@/ipc/backend'
 import type { CaptureSummary } from '@/ipc/bindings/CaptureSummary'
@@ -91,6 +92,7 @@ const backend = {
       rows: rows.slice(request.offset, request.offset + request.count),
     }),
   ),
+  saveText: vi.fn((_path: string, _text: string) => Promise.resolve()),
   decodeRowAt: vi.fn((_id: number, _index: number, _stream: number, sample: number) =>
     Promise.resolve(rows.findIndex((row) => row.end > sample)),
   ),
@@ -107,6 +109,7 @@ const quiet = new Proxy(backend, {
           : () => Promise.resolve(null),
 })
 vi.mock('@/ipc/backend', () => ({ getBackend: () => Promise.resolve(quiet) }))
+vi.mock('@/ipc/dialogs', () => ({ pickSavePath: () => Promise.resolve('/out/stream') }))
 const windows = vi.hoisted(() => ({ opened: 0 }))
 vi.mock('@/ipc/windowLink', () => ({
   openStreamWindow: () => {
@@ -143,6 +146,8 @@ describe('data stream panel', () => {
 
   beforeEach(() => {
     setActivePinia(createPinia())
+    activeCatalog.value = DEFAULT_CATALOG
+    backend.saveText.mockClear()
     setLocale('en-US')
     document.body.innerHTML = ''
   })
@@ -234,6 +239,61 @@ describe('data stream panel', () => {
     expect(useViewStore().segment).toEqual({ from: 700, to: 700 })
     await list.trigger('keydown', { key: 'ArrowUp' })
     expect(useViewStore().segment).toEqual({ from: 400, to: 600 })
+    wrapper.unmount()
+  })
+
+  /** The items of the export menu, and what choosing one of them writes. */
+  async function exported(wrapper: Awaited<ReturnType<typeof panel>>, label: string) {
+    const button = wrapper.findAll('[aria-haspopup="menu"]').find((b) => b.text() === 'Export')
+    await button?.trigger('click')
+    const items = wrapper.findAll('[role="menuitem"]')
+    await items.find((item) => item.text() === label)?.trigger('click')
+    await flushPromises()
+    const [path, text] = backend.saveText.mock.lastCall ?? []
+    return { items: items.map((item) => item.text()), path, lines: text?.trimEnd().split('\r\n') }
+  }
+
+  it('exports the listing as CSV in the number format', async () => {
+    const wrapper = await panel()
+    const { items, path, lines } = await exported(wrapper, 'Export as CSV…')
+    expect(items).toEqual(['Export as CSV…', 'Export as text…'])
+    expect(path).toBe('/out/stream.csv')
+    expect(lines).toHaveLength(rows.length + 1)
+    expect(lines?.[0]).toBe('Time (ms),Decoder,Stream,Event,Content')
+    expect(lines?.[2]).toMatch(/,Data,.*: 4F /)
+    wrapper.unmount()
+  })
+
+  it('exports a stream with display hints by them, raw, or both', async () => {
+    activeCatalog.value = DEFAULT_CATALOG.map((type) =>
+      type.name !== 'i2c'
+        ? type
+        : {
+            ...type,
+            events: type.events.map((event) =>
+              event.kind === 'data'
+                ? { ...event, display: { byte: { decimals: 1, unit: '°C' } } }
+                : event,
+            ),
+          },
+    )
+    const wrapper = await panel()
+    const hint = await exported(wrapper, 'Export as CSV, by display hints…')
+    expect(hint.items).toEqual([
+      'Export as CSV, by display hints…',
+      'Export as CSV, raw values…',
+      'Export as CSV, both…',
+      'Export as text…',
+    ])
+    expect(hint.lines?.[0]).toBe('Time (ms),Decoder,Stream,Event,Content')
+    expect(hint.lines?.[2]).toContain(': 7.9 °C')
+    const raw = await exported(wrapper, 'Export as CSV, raw values…')
+    expect(raw.lines?.[0]).toBe('Time (ms),Decoder,Stream,Event,Content')
+    expect(raw.lines?.[2]).toContain(': 79 ')
+    expect(raw.lines?.[2]).not.toContain('°C')
+    const both = await exported(wrapper, 'Export as CSV, both…')
+    expect(both.lines?.[0]).toBe('Time (ms),Decoder,Stream,Event,Content,Raw content')
+    expect(both.lines?.[2]).toMatch(/: 7\.9 °C .*,.*: 79 /)
     wrapper.unmount()
   })
 

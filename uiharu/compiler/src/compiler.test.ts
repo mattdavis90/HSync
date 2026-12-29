@@ -320,6 +320,24 @@ export type Event = { kind: 'tick'; at: u64 }
     expect(refused.map((diagnostic) => diagnostic.message)).toEqual(['locales is made of literals'])
   })
 
+  test('lowers display hints by kind of event and field, literals only', () => {
+    const declared = (display: string) =>
+      snippet(RUN).replace('decoder: Test,', `display: ${display},\n  decoder: Test,`)
+    const { module, diagnostics } = lowerSnippet(
+      declared("{ tick: { at: { decimals: 3, unit: 'ms' } } }"),
+    )
+    expect(diagnostics).toEqual([])
+    expect(module?.types?.find((def) => def.name === 'Event')).toMatchObject({
+      display: { tick: { at: { decimals: 3, unit: 'ms' } } },
+    })
+    for (const display of [
+      '{ tock: {} }',
+      '{ tick: { nowhere: {} } }',
+      "{ tick: { at: { base: 'ternary' } } }",
+    ])
+      expect(compileSnippet(declared(display)).ok).toBe(false)
+  })
+
   test('reports TypeScript errors first', () => {
     const { ok, diagnostics } = compileSnippet(
       snippet(RUN).replace('mask(this.config.channel)', 'mask(this.config.nowhere)'),

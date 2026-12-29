@@ -324,7 +324,11 @@ pub fn item_def(
         },
         _ => TypeKind::Union { variants: items },
     };
-    Ok(TypeDef { name, kind })
+    Ok(TypeDef {
+        name,
+        kind,
+        display: BTreeMap::new(),
+    })
 }
 
 /// The declarations of a module's types. `config` names the record that is the configuration,

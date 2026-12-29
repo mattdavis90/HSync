@@ -581,6 +581,7 @@ mod tests {
             role,
             fields: Vec::new(),
             error_when: Vec::new(),
+            display: Default::default(),
         }
     }
 

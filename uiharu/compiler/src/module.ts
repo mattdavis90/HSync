@@ -16,6 +16,7 @@ import type {
   Contract,
   Decoder,
   EventRole,
+  FieldDisplay,
   Expr,
   Framing,
   Function,
@@ -84,6 +85,7 @@ interface Definition {
   output: ts.Expression
   props?: ts.Expression
   locales?: Record<string, Locale>
+  display?: Record<string, Record<string, FieldDisplay>>
   partial?: string
   recovery?: ts.ObjectLiteralExpression
   decoder: ts.Identifier
@@ -126,6 +128,7 @@ class ModuleLowerer {
     const input = definition.input ? this.schemaOf(definition.input) : undefined
     const functions = this.freeFunctions()
     const decoder = this.decoder(definition, output.contract, input?.contract)
+    if (definition.display) this.displayEvents(output.contract, definition.display)
     if (definition.validate) {
       const validate = this.validate(definition.validate, decoder.config.type)
       if (typeof validate === 'string') decoder.config.validate = validate
@@ -146,6 +149,14 @@ class ModuleLowerer {
     delete (module as Partial<Module>).decoder
     module.decoder = decoder
     return module
+  }
+
+  /** Puts the decoder's display hints on the type of its events, declared here or imported. */
+  private displayEvents(output: Contract, display: NonNullable<Definition['display']>) {
+    const event = [...this.typeDefs, ...this.imports.flatMap((entry) => entry.types ?? [])].find(
+      (def) => def.name === output.event,
+    )
+    if (event?.type === 'union') event.display = display
   }
 
   /** A module without a decoder: the contracts of decoders written by hand, with the types
@@ -390,6 +401,8 @@ class ModuleLowerer {
     if (propsFn) definition.props = propsFn
     const locales = props.get('locales')
     if (locales) definition.locales = localesOf(locales)
+    const display = props.get('display')
+    if (display) definition.display = displayOf(display)
     if (definition.kind !== 'logic') definition.input = required('input')
     if (definition.kind === 'bus') {
       const partial = props.get('partial')
@@ -1159,6 +1172,22 @@ function rolesOf(node: ts.Expression): Record<string, EventRole> {
     }
   }
   return out
+}
+
+/** How the numbers of the decoder's events show, by kind and field, all literals; the names and
+ * the hints themselves are checked by TypeScript and again by the IR's validation. */
+function displayOf(node: ts.Expression): Record<string, Record<string, FieldDisplay>> {
+  const value = jsonValue(node)
+  if (value === undefined) throw new CompileError(node, 'display is made of literals')
+  if (
+    !isJsonObject(value) ||
+    !Object.values(value).every(
+      (kind) => isJsonObject(kind) && Object.values(kind).every(isJsonObject),
+    )
+  ) {
+    throw new CompileError(node, 'display is an object of hints by kind of event and field')
+  }
+  return value as Record<string, Record<string, FieldDisplay>>
 }
 
 /** The decoder's copy by language tag: an object of locale blocks, all literals. */

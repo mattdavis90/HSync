@@ -2,6 +2,7 @@ import { useI18n } from 'vue-i18n'
 
 import { activeCatalog, typeOf } from '@/decode/catalog'
 import { moduleLocale } from '@/decode/copy'
+import type { CatalogDisplay } from '@/ipc/bindings/CatalogDisplay'
 
 /**
  * What decoders, their options and their events are called (DESIGN.md §6.3, §9, §11): the
@@ -43,6 +44,11 @@ export function useDecoderCopy() {
     /** The label of an event's field. */
     eventFieldLabel: (type: string, field: string): string =>
       copy(type)?.eventFields[field] ?? named(`decoder.${type}.eventField.${field}`, field),
+    /** How the decoder says a number of an event shows, if it does. */
+    fieldDisplay: (type: string, kind: string, field: string): CatalogDisplay | undefined =>
+      typeOf(type, activeCatalog.value)?.events.find((event) => event.kind === kind)?.display?.[
+        field
+      ],
     /** The name of a category: bus, signal line or device. */
     categoryName: (category: string): string => named(`decoder.category.${category}`, category),
   }

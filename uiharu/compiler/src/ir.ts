@@ -30,7 +30,22 @@ export type TypeDef =
   | { name: string; type: 'enum'; variants: string[] }
   | { name: string; type: 'numeric-enum'; variants: { name: string; value: number }[] }
   | { name: string; type: 'external-enum'; variants: { name: string; payload?: Type }[] }
-  | { name: string; type: 'union'; variants: UnionVariant[] }
+  | {
+      name: string
+      type: 'union'
+      variants: UnionVariant[]
+      /** For the events of a decoder: by kind, then by field. It is here because readers have
+       * always ignored what they do not know of a type: an older one shows the plain numbers. */
+      display?: Record<string, Record<string, FieldDisplay>>
+    }
+
+/** How an interface shows a number of an event (`FieldDisplay` in the DSL). */
+export interface FieldDisplay {
+  base?: 'dec' | 'hex' | 'oct' | 'bin'
+  decimals?: number
+  signedBits?: number
+  unit?: string
+}
 
 export interface SchemaRef {
   name: string

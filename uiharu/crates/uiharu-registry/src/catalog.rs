@@ -426,6 +426,7 @@ fn manifest_of(module: &Module, program: &Program, defaults: &serde_json::Value)
                             error_when: role
                                 .map(|role| role.error_when.clone())
                                 .unwrap_or_default(),
+                            display: def.display.get(&variant.name).cloned().unwrap_or_default(),
                         }
                     })
                     .collect(),
@@ -676,6 +677,53 @@ mod tests {
                 .iter()
                 .any(|field| field.name == "data_bits")
         );
+    }
+
+    #[test]
+    fn a_loaded_module_carries_its_display_hints_by_kind_and_field() {
+        let mut module = module("uart");
+        let hint = |json| serde_json::from_value(json).expect("hints");
+        fn event(module: &mut Module) -> &mut uiharu_ir::TypeDef {
+            let name = &module.contracts[0].event;
+            module
+                .types
+                .iter_mut()
+                .find(|def| &def.name == name)
+                .expect("the events")
+        }
+        event(&mut module).display = hint(serde_json::json!({
+            "frame": { "value": { "decimals": 3, "unit": "V" } }
+        }));
+        let mut catalog = Catalog::new();
+        let manifest = catalog.load(&module).expect("loads").manifest().clone();
+        for event in &manifest.events {
+            let shown = event.display.get("value");
+            if event.kind == "frame" {
+                let shown = shown.expect("a hint");
+                assert_eq!(shown.decimals, Some(3));
+                assert_eq!(shown.unit.as_deref(), Some("V"));
+            } else {
+                assert_eq!(shown, None, "{}", event.kind);
+            }
+        }
+        event(&mut module).display = hint(serde_json::json!({ "frame": { "nowhere": {} } }));
+        assert!(Catalog::new().load(&module).is_err());
+        for (hints, taken) in [
+            (serde_json::json!({ "signedBits": 16 }), true),
+            (serde_json::json!({ "signedBits": 1 }), false),
+            (serde_json::json!({ "signedBits": 17 }), false),
+            (serde_json::json!({ "decimals": 20 }), false),
+            (serde_json::json!({ "decimals": 1, "base": "hex" }), false),
+            (serde_json::json!({ "unit": " " }), false),
+            // From a later version: what is not known is as if it were not there.
+            (
+                serde_json::json!({ "base": "roman", "colour": "red" }),
+                true,
+            ),
+        ] {
+            event(&mut module).display = hint(serde_json::json!({ "frame": { "value": hints } }));
+            assert_eq!(Catalog::new().load(&module).is_ok(), taken, "{hints}");
+        }
     }
 
     #[test]

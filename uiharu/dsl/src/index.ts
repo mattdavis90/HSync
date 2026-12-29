@@ -382,6 +382,36 @@ export interface Locale<C, E extends Tagged> {
 }
 
 /**
+ * How an interface shows a number an event carries. The event itself stays an integer: what
+ * reads events (another decoder, a filter, an export of the raw events) sees it as emitted. An
+ * interface leaves out what it does not know of a hint, so that an older one shows the number as
+ * it would without. The user can turn the hints off by picking a number format.
+ */
+export interface FieldDisplay {
+  /** The base; decimal without one. */
+  readonly base?: 'dec' | 'hex' | 'oct' | 'bin'
+  /** How many of the number's decimal digits are after the point: 23500 with 3 shows as
+   * 23.500. For `base: 'dec'`. */
+  readonly decimals?: number
+  /** The number is two's complement in its lowest bits, this many: `0xfffffe` with 24 shows as
+   * -2. Decimal unless `base` says otherwise. */
+  readonly signedBits?: number
+  /** What the number is in, after it: `°C`, `V`, `%`. */
+  readonly unit?: string
+}
+
+/** How the fields of an event of kind `E` show. */
+export type EventDisplay<E> = {
+  readonly [K in Exclude<keyof E & string, 'kind'>]?: FieldDisplay
+}
+
+/** How the numbers of a decoder's events show, by kind of event and then by field: the same
+ * field name can hold different things in different events. */
+export type Display<E extends Tagged> = {
+  readonly [K in E['kind']]?: EventDisplay<Extract<E, { kind: K }>>
+}
+
+/**
  * What every decoder has: its configuration, the source's clock and the hooks the runtime calls
  * around its body.
  *
@@ -472,6 +502,8 @@ export interface LogicDecoderDefinition<C, E extends Tagged> {
   /** What an interface shows for the decoder, by language tag (`en-US`, `zh-CN`…), all
    * literals. */
   readonly locales?: Readonly<Record<string, Locale<C, E>>>
+  /** How an interface shows the numbers of the decoder's events, all literals. */
+  readonly display?: Display<E>
   readonly decoder: new () => LogicDecoder<C, E>
 }
 
@@ -487,6 +519,8 @@ export interface StreamDecoderDefinition<C, L extends Tagged, E extends Tagged> 
   /** What an interface shows for the decoder, by language tag (`en-US`, `zh-CN`…), all
    * literals. */
   readonly locales?: Readonly<Record<string, Locale<C, E>>>
+  /** How an interface shows the numbers of the decoder's events, all literals. */
+  readonly display?: Display<E>
   readonly decoder: new () => StreamDecoder<C, L, E>
 }
 
@@ -504,6 +538,8 @@ export interface BusDecoderDefinition<C, L extends Tagged, I, E extends Tagged, 
   /** What an interface shows for the decoder, by language tag (`en-US`, `zh-CN`…), all
    * literals. */
   readonly locales?: Readonly<Record<string, Locale<C, E>>>
+  /** How an interface shows the numbers of the decoder's events, all literals. */
+  readonly display?: Display<E>
   readonly decoder: new () => BusDecoder<C, I, E, R>
 }
 

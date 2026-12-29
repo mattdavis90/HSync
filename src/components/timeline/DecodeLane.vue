@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useDecoderCopy } from '@/composables/useDecoderCopy'
-import type { NumberFormat } from '@/decode/numberFormat'
+import type { NumberChoice } from '@/decode/numberFormat'
 import { fieldTexts, primaryFields, valueText, type Wording } from '@/decode/present'
 import type { EventRole } from '@/ipc/bindings/EventRole'
 import type { EventRow } from '@/ipc/bindings/EventRow'
@@ -33,7 +33,7 @@ const props = defineProps<{
   /** Converts a sample to seconds from the trigger, for tips. */
   timeOf: (sample: number) => number
   /** How numbers show. */
-  format: NumberFormat
+  format: NumberChoice
 }>()
 const emit = defineEmits<{
   pick: [block: { id: string; start: number; end: number }]
@@ -53,6 +53,7 @@ const wording = computed<Wording>(() => ({
   yes: t('decode.yes'),
   no: t('decode.no'),
   none: t('decode.none'),
+  display: (kind, field) => copy.fieldDisplay(props.kind, kind, field),
 }))
 
 const at = (sample: number) => formatTime(props.timeOf(sample), 4, 'ms')
@@ -198,7 +199,7 @@ const pieces = computed<(DensePiece | EventPiece)[]>(() => {
       const label = state ? '' : events.map((event) => kindLabel(event.kind)).join(' · ')
       const values = events.flatMap((event) =>
         primaryFields(event.payload).map(([name, held]) =>
-          valueText(name, held, props.format, wording.value),
+          valueText(event.kind, name, held, props.format, wording.value),
         ),
       )
       // State names occupy their own row; show as much of the name as fits, with the

@@ -338,18 +338,21 @@ mod tests {
                 role: Role::Address,
                 fields: vec!["address".into(), "acked".into()],
                 error_when: vec![],
+                display: Default::default(),
             },
             EventKind {
                 kind: "data".into(),
                 role: Role::Data,
                 fields: vec!["byte".into()],
                 error_when: vec![],
+                display: Default::default(),
             },
             EventKind {
                 kind: "error".into(),
                 role: Role::Error,
                 fields: vec!["reason".into()],
                 error_when: vec![],
+                display: Default::default(),
             },
         ];
         let mut store = Store::for_stream(SchemaId::new("i2c.events", 1), events);
@@ -446,6 +449,7 @@ mod tests {
             role: Role::Data,
             fields: vec!["byte".into()],
             error_when: vec![],
+            display: Default::default(),
         }];
         let mut store = Store::for_stream(SchemaId::new("uart.events", 1), events);
         for i in 0..100u64 {
@@ -503,12 +507,14 @@ mod tests {
                 role: Role::Data,
                 fields: vec!["byte".into()],
                 error_when: vec![],
+                display: Default::default(),
             },
             EventKind {
                 kind: "frame".into(),
                 role: Role::Data,
                 fields: vec![],
                 error_when: vec![],
+                display: Default::default(),
             },
         ];
         let mut store = Store::for_stream(SchemaId::new("uart.events", 1), events);

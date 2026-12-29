@@ -54,6 +54,13 @@ pub struct TypeDef {
     pub name: String,
     #[serde(flatten)]
     pub kind: TypeKind,
+    /// How an interface shows the numbers of the events of a union, by kind and then field.
+    ///
+    /// It is a type's rather than the decoder's because readers have always ignored what they
+    /// do not know of a type: one from before the hints shows the plain numbers. Nothing here
+    /// may change what a decoder does.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub display: BTreeMap<String, BTreeMap<String, FieldDisplay>>,
 }
 
 /// What a named type is.
@@ -398,6 +405,56 @@ pub struct Locale {
     /// The fields of its events, whichever kind carries them.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub event_fields: BTreeMap<String, String>,
+}
+
+/// How an interface shows a number of an event. It changes nothing about the event, which
+/// carries the integer as emitted.
+///
+/// What this version does not know, a key or a base, is ignored, so that a module with newer
+/// hints still loads; the compiler catches misspelt ones.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FieldDisplay {
+    /// The base; decimal without one.
+    #[serde(
+        default,
+        deserialize_with = "known_base",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub base: Option<DisplayBase>,
+    /// How many of the number's decimal digits are after the point.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decimals: Option<u8>,
+    /// How many of the lowest bits of an unsigned number hold a two's complement one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signed_bits: Option<u8>,
+    /// What the number is in, shown after it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
+}
+
+impl FieldDisplay {
+    /// The most decimals: every digit of a `u64` but the first.
+    pub const MAX_DECIMALS: u8 = 19;
+    /// The most `signed_bits`: an interface reads the events as JSON, whose numbers are exact
+    /// in JavaScript up to 53 bits.
+    pub const MAX_SIGNED_BITS: u8 = 53;
+}
+
+/// A base this version knows, or none.
+fn known_base<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Option<DisplayBase>, D::Error> {
+    let value = serde_json::Value::deserialize(from)?;
+    Ok(DisplayBase::deserialize(value).ok())
+}
+
+/// The base a number shows in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum DisplayBase {
+    Dec,
+    Hex,
+    Oct,
+    Bin,
 }
 
 /// Where the catalog lists a decoder.

@@ -9,8 +9,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::IR_VERSION;
 use crate::model::{
-    Contract, Decoder, Expr, Field, Framing, Function, Input, Module, Op, Pattern, Stmt, Type,
-    TypeDef, TypeKind, UnionVariant,
+    Contract, Decoder, DisplayBase, Expr, Field, FieldDisplay, FieldJson, Framing, Function, Input,
+    Module, Op, Pattern, Stmt, Type, TypeDef, TypeKind, UnionVariant,
 };
 
 /// A rule a module breaks, with the path of the item that breaks it.
@@ -293,6 +293,7 @@ impl<'a> Checker<'a> {
     }
 
     fn type_def(&mut self, path: &str, def: &TypeDef) {
+        self.display(path, def);
         match &def.kind {
             TypeKind::Record { fields } => {
                 for (index, field) in fields.iter().enumerate() {
@@ -819,6 +820,64 @@ impl<'a> Checker<'a> {
                         format!("{path}.eventFields.{name}"),
                         format!("{name} is not a field of any event"),
                     );
+                }
+            }
+        }
+    }
+
+    /// Checks that the display hints of a type name numeric fields of its events, and
+    /// make sense together.
+    fn display(&mut self, path: &str, def: &TypeDef) {
+        let variants: &[UnionVariant] = match &def.kind {
+            TypeKind::Union { variants } => variants,
+            _ => &[],
+        };
+        for (kind, fields) in &def.display {
+            let path = format!("{path}.display.{kind}");
+            let Some(variant) = variants.iter().find(|variant| &variant.name == kind) else {
+                self.report(path, format!("{kind} is not a kind of {}", def.name));
+                continue;
+            };
+            for (name, hint) in fields {
+                let path = format!("{path}.{name}");
+                let Some(field) = variant.fields.iter().find(|field| &field.name == name) else {
+                    self.report(path, format!("{name} is not a field of {kind}"));
+                    continue;
+                };
+                if *hint == FieldDisplay::default() {
+                    continue; // Nothing this version knows, perhaps of a field of another type.
+                }
+                let width = integer_bits(&field.ty);
+                if field.json == Some(FieldJson::HexU64) || width == 0 {
+                    self.report(path, format!("{name} holds no number"));
+                    continue;
+                }
+                if let Some(decimals) = hint.decimals {
+                    if decimals > FieldDisplay::MAX_DECIMALS {
+                        self.report(
+                            path.clone(),
+                            format!("decimals is at most {}", FieldDisplay::MAX_DECIMALS),
+                        );
+                    }
+                    if hint.base.is_some_and(|base| base != DisplayBase::Dec) {
+                        self.report(path.clone(), "decimals are for base dec");
+                    }
+                }
+                if let Some(bits) = hint.signed_bits {
+                    let width = width.min(FieldDisplay::MAX_SIGNED_BITS);
+                    if !(2..=width).contains(&bits) {
+                        self.report(
+                            path.clone(),
+                            format!("signedBits is from 2 to {width} for {name}"),
+                        );
+                    }
+                }
+                if hint
+                    .unit
+                    .as_ref()
+                    .is_some_and(|unit| unit.trim().is_empty())
+                {
+                    self.report(path, "a unit is not empty");
                 }
             }
         }
@@ -1540,5 +1599,24 @@ fn awaits(expr: &Expr) -> bool {
             otherwise,
             ..
         } => awaits(value) || awaits(then) || awaits(otherwise),
+    }
+}
+
+/// The width of the integers a field holds, itself or in an option or array; zero without any.
+fn integer_bits(ty: &Type) -> u8 {
+    match ty {
+        Type::Name(name) => match name.as_str() {
+            "u8" => 8,
+            "u16" => 16,
+            "u32" => 32,
+            "u64" => 64,
+            _ => 0,
+        },
+        Type::Option { option: inner }
+        | Type::Array { array: inner, .. }
+        | Type::FixedArray {
+            fixed_array: inner, ..
+        } => integer_bits(inner),
+        Type::Batch { .. } => 0,
     }
 }

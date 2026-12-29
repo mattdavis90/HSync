@@ -21,4 +21,12 @@ describe('number formats', () => {
     expect(entryFormat({})).toBe('hex')
     expect(entryFormat(undefined)).toBe('hex')
   })
+
+  it('follow the display hints of a decoder that has some, unless told otherwise', () => {
+    expect(entryFormat({}, true)).toBe('hint')
+    expect(entryFormat(undefined, true)).toBe('hint')
+    expect(entryFormat({ show: { numbers: 'hex' } }, true)).toBe('hex')
+    expect(entryFormat({ show: { numbers: 'hint' } }, true)).toBe('hint')
+    expect(entryFormat({ show: { numbers: 'hint' } })).toBe('hex')
+  })
 })

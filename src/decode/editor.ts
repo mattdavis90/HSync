@@ -7,7 +7,7 @@ import {
   type DecoderEntry,
   type EntryLayer,
 } from './catalog'
-import type { NumberFormat } from './numberFormat'
+import { numberChoices, type NumberChoice } from './numberFormat'
 
 function endpoint(value: string): { id: string; port: string } | null {
   const split = value.lastIndexOf('.')
@@ -68,7 +68,8 @@ export function patchEntry(
   original: DecoderEntry,
   patches: Record<string, Record<string, unknown>>,
   label: string,
-  numbers: NumberFormat,
+  numbers: NumberChoice,
+  hinted = false,
 ): DecoderEntry {
   const nodes = { ...original.nodes }
   for (const [id, patch] of Object.entries(patches)) {
@@ -83,9 +84,10 @@ export function patchEntry(
     if (label.trim()) entry.label = label.trim()
     else delete entry.label
   }
-  if (numbers === (original.show?.numbers ?? 'hex')) return entry
+  const unset = numberChoices(hinted)[0]
+  if (numbers === (original.show?.numbers ?? unset)) return entry
   const show = { ...original.show }
-  if (numbers === 'hex') delete show.numbers
+  if (numbers === unset) delete show.numbers
   else show.numbers = numbers
   if (Object.keys(show).length) entry.show = show
   else delete entry.show

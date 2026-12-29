@@ -39,6 +39,7 @@ import type { AnalogDraw, FrameDescriptor, RenderTokens, TraceDraw } from '@/ren
 import { useCaptureStore } from '@/stores/capture'
 import { useChannelsStore } from '@/stores/channels'
 import { useDecodeStore } from '@/stores/decode'
+import { activeCatalog, entryHinted } from '@/decode/catalog'
 import { entryFormat } from '@/decode/numberFormat'
 import { useSearchStore } from '@/stores/search'
 import { useStreamStore } from '@/stores/stream'
@@ -160,6 +161,12 @@ function decodeStreamOf(row: Row): number | null {
   if (row.group.decoder === null) return null
   if (row.kind === 'header') return 0
   return row.kind === 'lane' ? (row.stream ?? null) : null
+}
+
+/** How the numbers of decoder `index` show. */
+function formatOf(index: number) {
+  const entry = decode.entries[index]
+  return entryFormat(entry, entryHinted(entry, activeCatalog.value))
 }
 
 /** The node type whose events a stream carries, known before its viewport query returns. */
@@ -1151,7 +1158,7 @@ useEventListener(scroller, 'gesturechange', (event: Event) => {
               :annotation="row.annotation"
               :selected="view.segment?.blockId ?? null"
               :time-of="capture.timeOf"
-              :format="entryFormat(decode.entries[row.group.decoder])"
+              :format="formatOf(row.group.decoder)"
               @pick="
                 (block) =>
                   row.group.decoder !== null && pickBlock(block, row.group.decoder, row.stream ?? 0)

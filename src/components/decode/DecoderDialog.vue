@@ -15,6 +15,7 @@ import {
   type EntryLayer,
   entryChannels,
   entryLabel,
+  isHinted,
   nodeConfig,
   stackableOn,
   typeOf,
@@ -22,7 +23,7 @@ import {
   type NodeEntry,
 } from '@/decode/catalog'
 import { linearLayers, patchEntry, replaceLinearLayers } from '@/decode/editor'
-import { entryFormat, NUMBER_FORMATS, type NumberFormat } from '@/decode/numberFormat'
+import { entryFormat, numberChoices, type NumberChoice } from '@/decode/numberFormat'
 import type { CatalogEntry } from '@/ipc/bindings/CatalogEntry'
 import type { CatalogField } from '@/ipc/bindings/CatalogField'
 import { toUiError } from '@/ipc/errors'
@@ -90,7 +91,8 @@ const picked = shallowRef(
 const base = computed(() => typeOf(picked.value, decode.catalog))
 
 const label = shallowRef(existing.value?.label ?? '')
-const numberFormat = shallowRef<NumberFormat>(entryFormat(existing.value))
+/** The number format picked here; until one is, the entry's own. */
+const pickedFormat = shallowRef<NumberChoice | null>(null)
 const error = shallowRef<string | null>(null)
 
 const captureChannels = computed(() => capture.summary?.channels ?? [])
@@ -269,6 +271,15 @@ function removeLayer(index: number) {
   error.value = null
 }
 
+/** Whether the display hints of a layer are there to be picked, and by default are. */
+const hinted = computed(() => editorLayers.some((layer) => isHinted(layer.type)))
+const numberFormat = computed(() =>
+  entryFormat(
+    pickedFormat.value ? { show: { numbers: pickedFormat.value } } : existing.value,
+    hinted.value,
+  ),
+)
+
 /** All known layers retain their own form and stable instance identity. */
 const layers = computed(() =>
   editorLayers.flatMap((layer) =>
@@ -427,14 +438,16 @@ async function save(): Promise<void> {
     const original = structureChanged
       ? replaceLinearLayers(existing.value, configured)
       : existing.value
-    entry = patchEntry(original, patches, label.value, numberFormat.value)
+    entry = patchEntry(original, patches, label.value, numberFormat.value, hinted.value)
   } else {
     entry = buildEntry(
       type!,
       configured[0]?.config ?? {},
       configured.slice(1),
       label.value,
-      numberFormat.value === 'hex' ? undefined : { numbers: numberFormat.value },
+      numberFormat.value === numberChoices(hinted.value)[0]
+        ? undefined
+        : { numbers: numberFormat.value },
     )
   }
   const next: unknown[] = [...decode.entries]
@@ -666,11 +679,12 @@ async function remove(): Promise<void> {
             <span class="w-40 flex-none text-ink-2">{{ t('decoderDialog.numberFormat') }}</span>
             <div v-indicator role="group" class="flex gap-0.5 rounded-6 bg-hover p-0.5">
               <button
-                v-for="one in NUMBER_FORMATS"
+                v-for="one in numberChoices(hinted)"
                 :key="one"
                 class="seg"
                 :aria-pressed="numberFormat === one"
-                @click="numberFormat = one"
+                :title="one === 'hint' ? t('decoderDialog.hintTip') : undefined"
+                @click="pickedFormat = one"
               >
                 {{ t(`decoderDialog.formats.${one}`) }}
               </button>

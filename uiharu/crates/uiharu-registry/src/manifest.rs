@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
-pub use uiharu_ir::{EventRole, Locale, Role};
+pub use uiharu_ir::{DisplayBase, EventRole, FieldDisplay, Locale, Role};
 
 use crate::kinds::KINDS;
 
@@ -125,6 +125,9 @@ pub struct EventKind {
     /// Field values that make an event of the kind an error (see [`EventRole`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub error_when: Vec<BTreeMap<String, serde_json::Value>>,
+    /// How the numbers of its fields show, by field; the others show as the interface likes.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub display: BTreeMap<String, FieldDisplay>,
 }
 
 impl EventKind {

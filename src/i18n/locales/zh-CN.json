@@ -1714,7 +1714,9 @@
     "badNumber": "{field} 需要一个整数",
     "display": "显示",
     "numberFormat": "数值进制",
+    "hintTip": "按解码器声明的方式显示",
     "formats": {
+      "hint": "按解码器",
       "hex": "十六进制",
       "dec": "十进制",
       "oct": "八进制",
@@ -1772,12 +1774,16 @@
     "export": {
       "label": "导出",
       "csv": "导出为 CSV…",
+      "csvHint": "导出为 CSV（按解码器）…",
+      "csvRaw": "导出为 CSV（原始值）…",
+      "csvBoth": "导出为 CSV（两者）…",
       "text": "导出为文本…",
       "timeColumn": "时间 (ms)",
       "decoderColumn": "解码器",
       "streamColumn": "数据流",
       "kindColumn": "事件",
-      "contentColumn": "内容"
+      "contentColumn": "内容",
+      "rawColumn": "原始内容"
     }
   },
   "status": {

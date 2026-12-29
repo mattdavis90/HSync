@@ -44,6 +44,7 @@ fn i2c() -> Module {
         types: vec![
             TypeDef {
                 name: "EndReason".into(),
+                display: Default::default(),
                 kind: TypeKind::Enum {
                     variants: ["stop", "restart", "aborted"]
                         .map(|name| EnumVariant(name.into()))
@@ -52,6 +53,7 @@ fn i2c() -> Module {
             },
             TypeDef {
                 name: "I2cEvent".into(),
+                display: Default::default(),
                 kind: TypeKind::Union {
                     variants: vec![
                         variant("begin", vec![field("tx", "u64"), field("partial", "bool")]),

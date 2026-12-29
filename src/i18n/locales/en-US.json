@@ -1714,7 +1714,9 @@
     "badNumber": "{field} needs a whole number",
     "display": "Display",
     "numberFormat": "Numbers",
+    "hintTip": "As the decoder's display hints say",
     "formats": {
+      "hint": "Hint",
       "hex": "Hex",
       "dec": "Dec",
       "oct": "Oct",
@@ -1772,12 +1774,16 @@
     "export": {
       "label": "Export",
       "csv": "Export as CSV…",
+      "csvHint": "Export as CSV, by display hints…",
+      "csvRaw": "Export as CSV, raw values…",
+      "csvBoth": "Export as CSV, both…",
       "text": "Export as text…",
       "timeColumn": "Time (ms)",
       "decoderColumn": "Decoder",
       "streamColumn": "Stream",
       "kindColumn": "Event",
-      "contentColumn": "Content"
+      "contentColumn": "Content",
+      "rawColumn": "Raw content"
     }
   },
   "status": {

@@ -95,6 +95,14 @@ describe('lossless decoder editing', () => {
     })
     expect(entry.nodes.custom?.config?.line).toBe(2)
   })
+  it('stores a number format only when it is not the default', () => {
+    const entry: DecoderEntry = { nodes: { a: { type: 'uart' } } }
+    expect(patchEntry(entry, {}, '', 'hex').show).toBeUndefined()
+    expect(patchEntry(entry, {}, '', 'hint', true).show).toBeUndefined()
+    const hex = patchEntry(entry, {}, '', 'hex', true)
+    expect(hex.show).toEqual({ numbers: 'hex' })
+    expect(patchEntry(hex, {}, '', 'hint', true).show).toBeUndefined()
+  })
   it('keeps original instance IDs and custom exposure names when extending a chain', () => {
     const original: DecoderEntry = {
       nodes: {

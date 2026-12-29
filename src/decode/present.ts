@@ -3,7 +3,15 @@
  * and its fields as the contract names them; a number shows in the decoder's number format, a
  * byte array as its bytes, an enumerated value by its name.
  */
-import { formatNumber, type NumberFormat } from './numberFormat'
+import type { CatalogDisplay } from '@/ipc/bindings/CatalogDisplay'
+
+import {
+  formatDecimals,
+  formatNumber,
+  fromTwosComplement,
+  type NumberChoice,
+  type NumberFormat,
+} from './numberFormat'
 
 /** Words the presentation needs translated. */
 export interface Wording {
@@ -13,6 +21,8 @@ export interface Wording {
   no: string
   /** For a field that holds nothing (`null`). */
   none: string
+  /** How the decoder says a number of `field` in an event of `kind` shows, if it does. */
+  display?: (kind: string, field: string) => CatalogDisplay | undefined
 }
 
 export interface FieldText {
@@ -94,31 +104,55 @@ export function primaryField(payload: Record<string, unknown>): [string, unknown
   return primaryFields(payload, 1)[0] ?? null
 }
 
-/** A field's value as shown. */
+/** A number as shown: as `hint` says, else a quantity in decimal and the rest in `format`. */
+function numberText(
+  field: string,
+  value: number,
+  format: NumberFormat,
+  hint: CatalogDisplay | undefined,
+): string {
+  // A hint may hold nothing that this version knows.
+  if (hint === undefined || Object.keys(hint).length === 0)
+    return formatNumber(value, isQuantity(field) ? 'dec' : format)
+  const { base, decimals, signedBits, unit } = hint
+  const held = signedBits === undefined ? value : fromTwosComplement(value, signedBits)
+  const text =
+    decimals === undefined ? formatNumber(held, base ?? 'dec') : formatDecimals(held, decimals)
+  if (unit === undefined) return text
+  return unit === '%' ? `${text}%` : `${text} ${unit}`
+}
+
+/** A field's value as shown, in an event of `kind`. */
 export function valueText(
+  kind: string,
   field: string,
   value: unknown,
-  format: NumberFormat,
+  choice: NumberChoice,
   wording: Wording,
 ): string {
   if (value === null || value === undefined) return wording.none
-  if (typeof value === 'number') return formatNumber(value, isQuantity(field) ? 'dec' : format)
+  const hint = choice === 'hint' ? wording.display?.(kind, field) : undefined
+  const format = choice === 'hint' ? 'hex' : choice
+  if (typeof value === 'number') return numberText(field, value, format, hint)
   if (typeof value === 'boolean') return value ? wording.yes : wording.no
   if (typeof value === 'string') return wording.enumValue(field, value)
-  if (isNumbers(value)) return value.map((item) => formatNumber(item, format)).join(' ')
+  if (isNumbers(value))
+    return value
+      .map((item) => (hint ? numberText(field, item, format, hint) : formatNumber(item, format)))
+      .join(' ')
   if (Array.isArray(value))
-    return value.map((item) => valueText(field, item, format, wording)).join(' ')
+    return value.map((item) => valueText(kind, field, item, choice, wording)).join(' ')
   return JSON.stringify(value)
 }
 
 /** Every field of a payload as shown, in the contract's order. */
 export function fieldTexts(
   payload: Record<string, unknown>,
-  format: NumberFormat,
+  choice: NumberChoice,
   wording: Wording,
 ): FieldText[] {
   return payloadFields(payload).map(([name, value]) => ({
     name,
-    text: valueText(name, value, format, wording),
+    text: valueText(String(payload.kind), name, value, choice, wording),
   }))
 }

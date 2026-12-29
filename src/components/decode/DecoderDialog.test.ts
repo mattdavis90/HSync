@@ -112,6 +112,36 @@ describe('decoder graph editor', () => {
   })
 })
 
+it('offers the display hints of a decoder that has some, and shows by them by default', async () => {
+  const type = typeOf('pwm')!
+  const formats = (wrapper: VueWrapper) =>
+    wrapper.findAll('button.seg').map((button) => button.text())
+  const pressed = (wrapper: VueWrapper) =>
+    wrapper
+      .findAll('button.seg')
+      .filter((button) => button.attributes('aria-pressed') === 'true')
+      .map((button) => button.text())
+  const plain = dialog(buildEntry(type, {}))
+  expect(formats(plain)).toEqual(['Hex', 'Dec', 'Oct', 'Bin', 'ASCII'])
+  plain.unmount()
+
+  state.catalog = [
+    {
+      ...type,
+      events: type.events.map((event) => ({ ...event, display: { periodTicks: { unit: 'us' } } })),
+    },
+  ]
+  const wrapper = dialog(buildEntry(type, {}))
+  expect(formats(wrapper)[0]).toBe('Hint')
+  expect(pressed(wrapper)).toEqual(['Hint'])
+  await wrapper.findAll('button.seg')[1]!.trigger('click')
+  expect(pressed(wrapper)).toEqual(['Hex'])
+  await save(wrapper)
+  const [saved] = state.setEntries.mock.calls[0]![0] as DecoderEntry[]
+  expect(saved!.show).toEqual({ numbers: 'hex' })
+  wrapper.unmount()
+})
+
 it('keeps repeated layer instances separate and uses the selected declared ports', async () => {
   const type = typeOf('uart')!
   const base = {

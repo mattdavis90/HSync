@@ -7,8 +7,8 @@ import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/common/AppIcon.vue'
 import { defaultCaptureName, withExtension } from '@/composables/useFileActions'
 import { useDecoderCopy } from '@/composables/useDecoderCopy'
-import { activeCatalog, typeOf } from '@/decode/catalog'
-import { entryFormat } from '@/decode/numberFormat'
+import { activeCatalog, entryHinted, isHinted, typeOf } from '@/decode/catalog'
+import { entryFormat, type NumberChoice } from '@/decode/numberFormat'
 import { fieldTexts, isCounter, type Wording } from '@/decode/present'
 import { getBackend } from '@/ipc/backend'
 import { pickSavePath } from '@/ipc/dialogs'
@@ -134,8 +134,11 @@ function onPickerKeydown(event: KeyboardEvent): void {
 const type = computed(() => stream.current?.kind)
 
 /** How the listed decoder's numbers show. */
+const listed = computed(() =>
+  stream.decoder === null ? undefined : decode.entries[stream.decoder],
+)
 const format = computed(() =>
-  entryFormat(stream.decoder === null ? undefined : decode.entries[stream.decoder]),
+  entryFormat(listed.value, entryHinted(listed.value, activeCatalog.value)),
 )
 
 const wording = computed<Wording>(() => ({
@@ -144,6 +147,8 @@ const wording = computed<Wording>(() => ({
   yes: t('decode.yes'),
   no: t('decode.no'),
   none: t('decode.none'),
+  display: (kind, field) =>
+    type.value === undefined ? undefined : labels.fieldDisplay(type.value, kind, field),
 }))
 
 /** A sample's time in ms with `decimals` decimals, relative to the trigger point. */
@@ -227,11 +232,12 @@ function fieldLabel(name: string): string {
   return type.value === undefined ? name : labels.eventFieldLabel(type.value, name)
 }
 
-/** The fields of an event as copied and exported, "label: value" each, in the contract's order. */
-function cellsOf(row: EventRow): string[] {
-  return fieldTexts(row.payload, format.value, wording.value).map(({ name, text }) =>
-    t('decode.field', { label: fieldLabel(name), value: text }),
-  )
+/** The fields of an event as copied and exported, "label: value" each, in the contract's order
+ * and two spaces apart, with their numbers shown as `numbers` says. */
+function contentOf(row: EventRow, numbers: NumberChoice): string {
+  return fieldTexts(row.payload, numbers, wording.value)
+    .map(({ name, text }) => t('decode.field', { label: fieldLabel(name), value: text }))
+    .join('  ')
 }
 
 interface Shown {
@@ -450,14 +456,14 @@ const names = computed(() => {
   return { decoder: decoderName(current.decoder), stream: typeName(current.kind) }
 })
 
-/** A row's columns: time, decoder, stream, kind and the fields, two spaces apart. */
-function columnsOf(row: EventRow): string[] {
+/** A row's columns: time, decoder, stream, kind and the fields, these once for each of `shown`. */
+function columnsOf(row: EventRow, shown: readonly NumberChoice[] = [format.value]): string[] {
   return [
     time(row),
     names.value.decoder,
     names.value.stream,
     kindText(row),
-    cellsOf(row).join('  '),
+    ...shown.map((numbers) => contentOf(row, numbers)),
   ]
 }
 
@@ -467,12 +473,36 @@ async function copyRows(): Promise<void> {
 }
 
 // Exporting the listing: CSV with time, decoder, stream, event and content columns, or the
-// same columns as text, separated by tabs.
+// same columns as text, separated by tabs. The numbers are in the decoder's number format; when
+// the stream has display hints, the CSV has them by the hints, as emitted (in decimal, which
+// spreadsheets read), or both, each in a column of its own.
+type CsvNumbers = 'hint' | 'raw' | 'both'
+const CSV_NUMBERS: Record<CsvNumbers, readonly NumberChoice[]> = {
+  hint: ['hint'],
+  raw: ['dec'],
+  both: ['hint', 'dec'],
+}
+interface ExportItem {
+  kind: 'csv' | 'text'
+  label: string
+  numbers?: CsvNumbers
+}
+const exportItems = computed<ExportItem[]>(() => {
+  const text: ExportItem = { kind: 'text', label: t('stream.export.text') }
+  const hinted = type.value !== undefined && isHinted(typeOf(type.value, activeCatalog.value))
+  if (!hinted) return [{ kind: 'csv', label: t('stream.export.csv') }, text]
+  return [
+    { kind: 'csv', numbers: 'hint', label: t('stream.export.csvHint') },
+    { kind: 'csv', numbers: 'raw', label: t('stream.export.csvRaw') },
+    { kind: 'csv', numbers: 'both', label: t('stream.export.csvBoth') },
+    text,
+  ]
+})
 const exportMenu = ref(false)
 const exportRoot = useTemplateRef<HTMLElement>('exportRoot')
 onClickOutside(exportRoot, () => (exportMenu.value = false))
 
-async function exportRows(kind: 'csv' | 'text'): Promise<void> {
+async function exportRows({ kind, numbers }: ExportItem): Promise<void> {
   exportMenu.value = false
   const current = stream.current
   const extension = kind === 'csv' ? 'csv' : 'txt'
@@ -491,7 +521,8 @@ async function exportRows(kind: 'csv' | 'text'): Promise<void> {
     { name: t(`stream.export.${kind}`), extensions: [extension] },
   ])
   if (!path) return
-  const lines = (await stream.fetchAll()).map(columnsOf)
+  const shown = numbers === undefined ? undefined : CSV_NUMBERS[numbers]
+  const lines = (await stream.fetchAll()).map((row) => columnsOf(row, shown))
   const text =
     kind === 'csv'
       ? csvLines([
@@ -501,6 +532,7 @@ async function exportRows(kind: 'csv' | 'text'): Promise<void> {
             t('stream.export.streamColumn'),
             t('stream.export.kindColumn'),
             t('stream.export.contentColumn'),
+            ...(numbers === 'both' ? [t('stream.export.rawColumn')] : []),
           ],
           ...lines,
         ])
@@ -669,16 +701,16 @@ function onGripUp(): void {
               <div
                 v-if="exportMenu"
                 role="menu"
-                class="absolute top-full right-0 z-20 mt-1 flex w-44 origin-top-right flex-col rounded-6 bg-menu p-1 text-small"
+                class="absolute top-full right-0 z-20 mt-1 flex min-w-44 origin-top-right flex-col rounded-6 bg-menu p-1 text-small"
               >
                 <button
-                  v-for="kind in ['csv', 'text'] as const"
-                  :key="kind"
+                  v-for="item in exportItems"
+                  :key="item.label"
                   role="menuitem"
-                  class="flex h-[30px] w-full items-center rounded-4 px-2 text-left hover:bg-hover"
-                  @click="exportRows(kind)"
+                  class="flex h-[30px] w-full items-center rounded-4 px-2 text-left whitespace-nowrap hover:bg-hover"
+                  @click="exportRows(item)"
                 >
-                  {{ t(`stream.export.${kind}`) }}
+                  {{ item.label }}
                 </button>
               </div>
             </Transition>
